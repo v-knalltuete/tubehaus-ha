@@ -45,9 +45,13 @@ TubeHaus streams every video through your home connection. Three ways to reach i
 
 - **Tailscale** (easiest, nothing open to the internet): install the Tailscale app in
   Home Assistant and on your phone, then use `http://<tailscale-ip>:8796`.
-- **Your own domain with port forwarding**, e.g. Nginx Proxy Manager with a Let's
-  Encrypt certificate in front of TubeHaus. Set `public_url` and `trusted_proxies`, use a
-  long password and turn on invite only.
+- **Your own domain with port forwarding**: a DNS-only record (no CDN proxy) pointing at
+  your home address, kept current by Home Assistant's Cloudflare or another DynDNS
+  integration, router port 443 forwarded to a reverse proxy with a Let's Encrypt
+  certificate (e.g. the Caddy 2 app with `https_port 8443` and
+  `reverse_proxy 127.0.0.1:8796`). Set `public_url` and `trusted_proxies`
+  (usually `172.30.32.0/23`), use a long password and turn on invite only. The German
+  guide (ANLEITUNG.md in the repository) walks through every click.
 - **Not recommended: a Cloudflare Tunnel.** Cloudflare's free plans do not allow serving
   video through tunnel hostnames, and other services on the same domain could be
   affected.

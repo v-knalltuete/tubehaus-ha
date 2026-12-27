@@ -88,10 +88,27 @@ Voraussetzung ist eine eigene öffentliche IPv4-Adresse. Bei DS-Lite-Anschlüsse
 
 **Schritt 1: HTTPS-Eingang einrichten**
 
-1. In Home Assistant die App **Nginx Proxy Manager** aus dem Community-Katalog installieren und starten.
-2. Ist Port 443 auf dem Rechner schon belegt, unter **Konfiguration → Netzwerk** einen freien Port wählen, zum Beispiel 8443.
-3. In der Weboberfläche einen **Proxy Host** anlegen: Domain `tube.example.de`, Schema `http`, Ziel `<deine-HA-Adresse>`, Port `8796`, **Websockets Support** einschalten.
-4. Im Reiter **SSL** ein Let’s-Encrypt-Zertifikat anfordern. Weil Port 80 nicht freigegeben wird, die **DNS Challenge** mit Cloudflare wählen und dafür einen eigenen API-Token angeben.
+Bewährt hat sich die App **Caddy 2**. Sie holt das Zertifikat von Let’s Encrypt selbst und kommt dabei mit der einen Freigabe auf Port 443 aus, Port 80 bleibt zu.
+
+1. In Home Assistant **Einstellungen → Apps → App Store → ⋮ → Repositorys** öffnen und `https://github.com/einschmidt/hassio-addons` hinzufügen.
+2. Die App **Caddy 2** installieren, aber noch nicht starten.
+3. Im Konfigurationsordner der App eine Datei `Caddyfile` anlegen. Du erreichst ihn über die Samba-Freigabe **addon\_configs** oder mit dem Studio Code Server, im Unterordner, der auf `_caddy-2` endet. Inhalt:
+
+```
+{
+	admin off
+	https_port 8443
+	auto_https disable_redirects
+}
+
+tube.example.de {
+	reverse_proxy 127.0.0.1:8796
+}
+```
+
+4. Die App starten und im **Protokoll** auf `certificate obtained successfully` warten. Das klappt erst, wenn die Freigabe aus Schritt 2 und der Eintrag aus Schritt 3 stehen. Caddy versucht es danach von selbst erneut.
+
+Caddy lauscht so auf Port 8443 und lässt die Ports 80 und 443 des Rechners frei, falls sie schon belegt sind. Wer lieber den **Nginx Proxy Manager** nimmt, richtet dort einen Proxy Host auf `<deine-HA-Adresse>:8796` mit Websockets und einem Let’s-Encrypt-Zertifikat per DNS Challenge ein.
 
 **Schritt 2: Freigabe in der FRITZ!Box**
 
@@ -113,6 +130,8 @@ Voraussetzung ist eine eigene öffentliche IPv4-Adresse. Bei DS-Lite-Anschlüsse
 2. Die Berechtigung **Zone · Zone · Read** ergänzen, sodass zwei Rechte gesetzt sind: DNS bearbeiten und Zone lesen.
 3. Unter **Zone Resources** nur deine Domain wählen und kein Ablaufdatum setzen. Dann **Create Token** und den Schlüssel kopieren. Er wird nur einmal angezeigt und gehört in niemandes Hände.
 4. In Home Assistant **Einstellungen → Geräte & Dienste → Integration hinzufügen → Cloudflare** wählen, den Schlüssel einfügen, die Domain wählen und **nur** `tube.example.de` ankreuzen. Andere angekreuzte Einträge würden ebenfalls überschrieben, etwa die eines Cloudflare-Tunnels.
+
+Die Integration prüft die Adresse von sich aus nur in größeren Abständen. Wechselt deine Internetadresse jede Nacht, hilft eine kleine Automation: Mit der **FRITZ!Box Tools**-Integration gibt es einen Sensor für die externe IP-Adresse. Ändert sich sein Wert, ruft die Automation nach 15 Sekunden die Aktion `cloudflare.update_records` auf und zur Sicherheit fünf Minuten später noch einmal.
 
 **Schritt 5: TubeHaus anpassen**
 
