@@ -10,9 +10,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check the app configuration
-        uses: frenck/action-app-linter@v2.9
+      - uses: actions/setup-python@v5
         with:
-          path: "./tubehaus"
+          python-version: "3.12"
+      - name: Check the app configuration
+        run: |
+          pip install "app-linter @ git+https://github.com/frenck/action-app-linter@37159a318f70bf883696bcff110cb0804ee39632"
+          app-linter --format github ./tubehaus
       - name: Check the start script
         run: shellcheck tubehaus/run.sh
