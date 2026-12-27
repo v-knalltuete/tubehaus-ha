@@ -42,6 +42,18 @@ Beim ersten Start erzeugt TubeHaus einen 6-stelligen Einrichtungscode. Nur mit d
 
 Für die Einladungslinks trägst du in der App-Konfiguration unter **public\_url** die Adresse ein, unter der TubeHaus erreichbar ist, etwa `http://192.168.178.10:8796` oder deine eigene Domain.
 
+### Umzug von einer bestehenden TubeHaus-Installation
+
+Läuft TubeHaus schon woanders, etwa per Docker oder als selbst gebaute lokale App, nimmst du deine Mediathek per Export mit. Konten, Server-Einstellungen und auf dem Server gespeicherte Videos ziehen nicht mit um.
+
+1. In der alten Installation **Einstellungen → Deine Daten → Exportieren → TubeHaus-Sicherung** wählen. Die Datei enthält Abos, Verlauf, Fortsetzungspunkte, Playlists, Likes und Gruppen. Jede Person exportiert ihr eigenes Konto.
+2. Die alte Installation stoppen, damit Port 8796 frei wird.
+3. Die neue App starten und wie oben einrichten.
+4. In der neuen App **Einstellungen → Deine Daten → Aus Datei importieren** wählen und die Sicherung hochladen.
+5. Auf allen Geräten in der TubeHaus-App neu anmelden.
+
+Die alte Installation erst löschen, wenn in der neuen alles angekommen ist.
+
 ## Apps verbinden
 
 Alle Geräte mit demselben Konto teilen sich Abos, Abo-Gruppen, Verlauf, Playlists und Likes. Einstellungen wie Qualität oder Startseite gelten dagegen nur auf dem jeweiligen Gerät.
