@@ -1,0 +1,69 @@
+name: Follow TubeHaus releases
+
+# Once a day: if TubeHaus has a newer server release (tag vX.Y.Z) and both of its images are
+# published, raise the app's version. Home Assistant then shows the update like for any app.
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Find the newest server release
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=$(gh api "repos/biolend83/tubehaus/releases?per_page=50" \
+            --jq '[.[] | select(.draft == false and .prerelease == false) | .tag_name
+                   | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))] | .[]' \
+            | sed 's/^v//' | sort -V | tail -1)
+          current=$(sed -n 's/^ARG TUBEHAUS_VERSION=//p' tubehaus/Dockerfile)
+          echo "latest=$latest current=$current"
+          if [ -z "$latest" ] || [ "$latest" = "$current" ] || \
+             [ "$(printf '%s\n%s\n' "$current" "$latest" | sort -V | tail -1)" != "$latest" ]; then
+            echo "new=" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=$latest" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check that both images are published
+        id: images
+        if: steps.find.outputs.new != ''
+        run: |
+          v="${{ steps.find.outputs.new }}"
+          for img in tubehaus tubehaus-web; do
+            if ! docker manifest inspect "ghcr.io/biolend83/$img:$v" >/dev/null 2>&1; then
+              echo "ghcr.io/biolend83/$img:$v is not published yet, trying again tomorrow"
+              echo "ready=" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "ready=1" >> "$GITHUB_OUTPUT"
+
+      - name: Raise the version
+        if: steps.images.outputs.ready == '1'
+        run: |
+          v="${{ steps.find.outputs.new }}"
+          sed -i "s/^ARG TUBEHAUS_VERSION=.*/ARG TUBEHAUS_VERSION=$v/" tubehaus/Dockerfile
+          sed -i "s/^version: .*/version: \"$v\"/" tubehaus/config.yaml
+          {
+            echo "# Changelog"
+            echo
+            echo "## $v"
+            echo
+            echo "- Built from the TubeHaus server release"
+            echo "  [v$v](https://github.com/biolend83/tubehaus/releases/tag/v$v)."
+            tail -n +2 tubehaus/CHANGELOG.md
+          } > /tmp/changelog && mv /tmp/changelog tubehaus/CHANGELOG.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "TubeHaus $v"
+          git push

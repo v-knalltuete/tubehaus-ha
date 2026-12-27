@@ -1,0 +1,21 @@
+configuration:
+  public_url:
+    name: Public address
+    description: >-
+      The address TubeHaus is reached at, e.g. https://tube.example.com or
+      http://192.168.1.10:8796. Used for invite links and QR codes. Leave empty
+      if you only use TubeHaus at home.
+  trusted_proxies:
+    name: Trusted proxies
+    description: >-
+      Only needed behind your own reverse proxy (e.g. Nginx Proxy Manager): the
+      addresses it connects from, separated by spaces (e.g. 172.30.32.0/23), or
+      private_ranges. Otherwise every visitor looks like the proxy and shares one
+      sign-in limit. Leave empty without a proxy.
+  youtube_proxy:
+    name: YouTube proxy
+    description: >-
+      Optional host:port of a proxy that YouTube traffic goes through. Leave
+      empty; a home connection normally needs none.
+network:
+  8080/tcp: TubeHaus web interface and apps
