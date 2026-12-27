@@ -74,15 +74,56 @@ Android erlaubt immer nur ein VPN gleichzeitig. Ist ein anderes VPN aktiv, etwa 
 
 ### Eigene Domain mit Portfreigabe
 
-Dabei geht dein Router für TubeHaus einen Port ins Internet auf. Ein Reverse Proxy davor sorgt für ein gültiges HTTPS-Zertifikat.
+So erreichen Handy und Fernseher TubeHaus unter einer eigenen Adresse wie `https://tube.example.de`, ohne VPN-App. Cloudflare dient dabei nur als Telefonbuch, die Videos kommen direkt von deinem Anschluss.
 
-1. Einen DNS-Eintrag für eine Subdomain anlegen, etwa `tube.example.de` als A-Eintrag auf deine öffentliche IPv4-Adresse. Bei Cloudflare muss die Wolke grau sein („Nur DNS“), damit die Videos nicht über Cloudflare laufen.
-2. Wechselt deine Adresse, hält eine DynDNS-Lösung den Eintrag aktuell. Bei Cloudflare geht das mit der Home-Assistant-Integration **Cloudflare**: einen API-Token mit den Rechten „Zone · DNS · Edit“ und „Zone · Zone · Read“ für deine Domain anlegen und nur den TubeHaus-Eintrag ankreuzen.
-3. Einen Reverse Proxy mit Let’s-Encrypt-Zertifikat einrichten, zum Beispiel die App **Nginx Proxy Manager**. Ziel ist `http://<deine-HA-Adresse>:8796`, mit eingeschalteten WebSockets.
-4. Im Router eine Portfreigabe für TCP 443 auf den Reverse Proxy anlegen (dazu TCP 80, falls Let’s Encrypt das Zertifikat über HTTP bestätigt), bei einer FRITZ!Box unter **Internet → Freigaben → Portfreigaben**.
-5. In der TubeHaus-App-Konfiguration **public\_url** auf `https://tube.example.de` setzen und unter **trusted\_proxies** die Adresse des Proxys eintragen. Bei einem Proxy, der selbst als App in Home Assistant läuft, ist das meist `172.30.32.0/23`. Danach die App neu starten.
+So hängt alles zusammen:
 
-Ohne den Eintrag unter **trusted\_proxies** sehen alle Besucher für TubeHaus aus wie der Proxy. Dann teilen sich alle eine einzige Sperre für falsche Passwörter.
+1. Das Handy fragt Cloudflare nach `tube.example.de` und bekommt deine öffentliche IPv4-Adresse zurück. Danach ist Cloudflare nicht mehr beteiligt.
+2. Das Handy verbindet sich verschlüsselt mit deiner FRITZ!Box auf Port 443.
+3. Die FRITZ!Box leitet weiter an einen HTTPS-Eingang auf dem Home-Assistant-Rechner, zum Beispiel Port 8443. Dort sitzt ein Reverse Proxy mit gültigem Zertifikat.
+4. Der Proxy reicht die Anfrage an TubeHaus auf Port 8796 weiter.
+5. Ändert sich deine Internetadresse, meist nachts, trägt die Home-Assistant-Integration **Cloudflare** die neue Adresse von selbst ein.
+
+Voraussetzung ist eine eigene öffentliche IPv4-Adresse. Bei DS-Lite-Anschlüssen geht das so nicht. Deine Adresse zeigt die FRITZ!Box unter **Internet → Online-Monitor**.
+
+**Schritt 1: HTTPS-Eingang einrichten**
+
+1. In Home Assistant die App **Nginx Proxy Manager** aus dem Community-Katalog installieren und starten.
+2. Ist Port 443 auf dem Rechner schon belegt, unter **Konfiguration → Netzwerk** einen freien Port wählen, zum Beispiel 8443.
+3. In der Weboberfläche einen **Proxy Host** anlegen: Domain `tube.example.de`, Schema `http`, Ziel `<deine-HA-Adresse>`, Port `8796`, **Websockets Support** einschalten.
+4. Im Reiter **SSL** ein Let’s-Encrypt-Zertifikat anfordern. Weil Port 80 nicht freigegeben wird, die **DNS Challenge** mit Cloudflare wählen und dafür einen eigenen API-Token angeben.
+
+**Schritt 2: Freigabe in der FRITZ!Box**
+
+1. **Internet → Freigaben → Portfreigaben → Gerät für Freigaben hinzufügen** öffnen.
+2. Den Home-Assistant-Rechner wählen und darunter die IPv4-Adresse prüfen. Gerätenamen trügen manchmal: Stimmt die Adresse nicht, ganz unten **IP-Adresse manuell eingeben** wählen.
+3. Den Haken bei **Selbstständige Portfreigaben** auslassen.
+4. **Neue Freigabe → Portfreigabe → Andere Anwendung** wählen und eintragen: Bezeichnung `TubeHaus`, Protokoll **TCP**, Port an Gerät **8443 bis 8443** (der Port aus Schritt 1), Port extern gewünscht **443**, **Freigabe nur für IPv4**.
+5. Mit **OK** bestätigen und unten auf der Seite noch einmal speichern.
+
+**Schritt 3: Eintrag bei Cloudflare**
+
+1. Auf dash.cloudflare.com deine Domain öffnen, dann **DNS → Records**.
+2. Gibt es schon einen Eintrag `tube`, etwa von einem Cloudflare-Tunnel, ihn löschen. Die anderen Einträge nicht anfassen. Den Hostnamen auch aus der Cloudflared-App entfernen.
+3. **Add record**: Typ **A**, Name `tube`, IPv4-Adresse = deine öffentliche Adresse, **Proxy status aus**. Die Wolke muss grau sein („DNS only“), sonst laufen die Videos doch wieder über Cloudflare.
+
+**Schritt 4: Adresse automatisch aktuell halten**
+
+1. Bei Cloudflare unter **My Profile → API Tokens → Create Token** die Vorlage **Edit zone DNS** wählen.
+2. Die Berechtigung **Zone · Zone · Read** ergänzen, sodass zwei Rechte gesetzt sind: DNS bearbeiten und Zone lesen.
+3. Unter **Zone Resources** nur deine Domain wählen und kein Ablaufdatum setzen. Dann **Create Token** und den Schlüssel kopieren. Er wird nur einmal angezeigt und gehört in niemandes Hände.
+4. In Home Assistant **Einstellungen → Geräte & Dienste → Integration hinzufügen → Cloudflare** wählen, den Schlüssel einfügen, die Domain wählen und **nur** `tube.example.de` ankreuzen. Andere angekreuzte Einträge würden ebenfalls überschrieben, etwa die eines Cloudflare-Tunnels.
+
+**Schritt 5: TubeHaus anpassen**
+
+1. In der TubeHaus-App-Konfiguration **public\_url** auf `https://tube.example.de` setzen.
+2. Unter **trusted\_proxies** die Adresse des Proxys eintragen. Läuft er selbst als App in Home Assistant, ist das meist `172.30.32.0/23`.
+3. Die App neu starten.
+4. In TubeHaus prüfen, dass **Registrierung nur mit Einladung** eingeschaltet ist.
+
+**Test:** Am Handy WLAN und VPN ausschalten, in der TubeHaus-App `https://tube.example.de` eintragen, anmelden und ein Video abspielen.
+
+Zwei Dinge solltest du wissen. Ohne den Eintrag unter **trusted\_proxies** sehen alle Besucher für TubeHaus aus wie der Proxy und teilen sich eine einzige Sperre für falsche Passwörter. Und mit „DNS only“ ist deine Internetadresse zu Hause öffentlich sichtbar, deshalb gehört hinter diese Freigabe nur TubeHaus.
 
 ### Warum kein Cloudflare-Tunnel
 
