@@ -1,7 +1,7 @@
 # TubeHaus as one Home Assistant app: the TubeHaus server and its web front (Caddy) in one
 # container, both taken from the project's own prebuilt images. TUBEHAUS_VERSION is the server
 # release they come from; the update workflow keeps it in step with config.yaml.
-ARG TUBEHAUS_VERSION=3.1.1
+ARG TUBEHAUS_VERSION=3.1.2
 
 FROM ghcr.io/biolend83/tubehaus-web:${TUBEHAUS_VERSION} AS web
 

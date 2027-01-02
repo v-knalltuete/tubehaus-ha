@@ -3,7 +3,7 @@
 # (.github/workflows/update.yml) raises it when a new server release and its images are out,
 # and Home Assistant then offers the update like for any other app.
 name: TubeHaus
-version: "3.1.1"
+version: "3.1.2"
 slug: tubehaus
 description: Ad-free YouTube for the whole household, self-hosted, no Google account needed
 url: https://github.com/v-knalltuete/tubehaus-ha
